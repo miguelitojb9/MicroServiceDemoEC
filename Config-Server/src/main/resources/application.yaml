@@ -1,0 +1,42 @@
+# src/main/resources/application.yml
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-service
+  profiles:
+    active: native  # Usa modo nativo (sin Git)
+  cloud:
+    config:
+      server:
+        native:
+          search-locations:
+            - classpath:/config/
+            - file:./config/
+
+
+## src/main/resources/application.yml
+#server:
+#  port: 8888
+#
+#spring:
+#  application:
+#    name: config-service
+#  cloud:
+#    config:
+#      server:
+#        git:
+#          uri: https://github.com/tu-usuario/config-repo
+#          default-label: main
+#          clone-on-start: true
+#          search-paths: '{application}'
+#
+#management:
+#  endpoints:
+#    web:
+#      exposure:
+#        include: health,refresh,bus-refresh
+#  endpoint:
+#    health:
+#      show-details: always

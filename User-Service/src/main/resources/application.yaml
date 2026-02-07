@@ -1,0 +1,103 @@
+spring:
+  application:
+    name: user-service
+  config:
+    import: optional:configserver:http://localhost:8888
+  datasource:
+    url: jdbc:h2:file:./data/user_service_db;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE;MODE=PostgreSQL
+    driverClassName: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+# Configuración de Feign
+feign:
+  circuitbreaker:
+    enabled: true
+  client:
+    config:
+      default:
+        connectTimeout: 5000
+        readTimeout: 30000
+        loggerLevel: basic
+
+# Configuración del servicio de productos
+producto:
+  service:
+    # URL a través del API Gateway
+    url: http://localhost:8080/api/products
+    # O si tienes service discovery:
+    # name: producto-service
+
+# Configuración Resilience4j
+resilience4j:
+  circuitbreaker:
+    instances:
+      productoService:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        permittedNumberOfCallsInHalfOpenState: 3
+        waitDurationInOpenState: 10s
+        failureRateThreshold: 50
+  retry:
+    instances:
+      productoService:
+        maxAttempts: 3
+        waitDuration: 1s
+
+# Logging para debug
+logging:
+  level:
+    com.example.usuario.feign: DEBUG
+    org.springframework.cloud.openfeign: DEBUG
+    com.ecommerce.userservice: DEBUG
+
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    config-url: /api-docs/swagger-config
+    url: /api-docs
+    urls:
+      - url: /api-docs
+        name: User Service API
+    enabled: true
+    disable-swagger-default-url: true
+    display-request-duration: true
+    operations-sorter: alpha
+    tags-sorter: alpha
+    doc-expansion: none
+
+  api-docs:
+    path: /api-docs
+    enabled: true
+
+  # Configuración para habilitar CORS
+  cors:
+    enabled: true
+
+server:
+  port: 8081
+
+eureka:
+  client:
+    service-url:
+        defaultZone: http://localhost:8761/eureka/
+  instance:
+    instance-id: ${spring.application.name}:${spring.application.instance_id:${random.value}}
+
+management:
+  endpoint:
+    web:
+        exposure:
+            include: health,info,metrics,prometheus
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+

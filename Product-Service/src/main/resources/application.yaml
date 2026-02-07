@@ -1,0 +1,356 @@
+# src/main/resources/application.yml
+# PRODUCT SERVICE - Puerto 8082
+
+# Configuración del servidor
+server:
+  port: 8082
+  servlet:
+    context-path: /
+  compression:
+    enabled: true
+    mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json
+  error:
+    include-stacktrace: never
+    include-message: always
+    include-binding-errors: always
+
+# Configuración de Spring
+spring:
+  application:
+    name: product-service
+
+  # Configuración de la base de datos H2
+  datasource:
+    url: jdbc:h2:file:./data/product_service_db;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE;MODE=PostgreSQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+    # Configuración del pool de conexiones Hikari
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      pool-name: ProductHikariPool
+
+  # Inicialización de datos SQL
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+      data-locations: classpath:data.sql
+      continue-on-error: true
+
+  # Configuración JPA/Hibernate
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+        format_sql: true
+        jdbc:
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
+        query:
+          in_clause_parameter_padding: true
+        default_batch_fetch_size: 20
+    open-in-view: false
+
+    # Auditoría JPA
+    auditing:
+      auditor-aware-ref: auditorAware
+
+  # Cache simple
+  cache:
+    type: simple
+    cache-names:
+      - products
+      - productDetails
+      - productCategories
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=300s
+
+  # Console H2 (solo desarrollo)
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+      settings:
+        trace: false
+        web-allow-others: false
+
+  # Jackson JSON
+  jackson:
+    serialization:
+      indent-output: false
+      write-dates-as-timestamps: false
+      fail-on-empty-beans: false
+    deserialization:
+      fail-on-unknown-properties: false
+      accept-empty-string-as-null-object: true
+    default-property-inclusion: NON_NULL
+    date-format: yyyy-MM-dd'T'HH:mm:ss.SSS'Z'
+    time-zone: UTC
+
+  # Configuración de mensajes
+  messages:
+    basename: messages/messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
+
+  # Configuración multipart
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+      enabled: true
+
+# Configuración de Eureka Client
+eureka:
+  client:
+    enabled: true
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    fetch-registry: true
+    register-with-eureka: true
+    registry-fetch-interval-seconds: 30
+    initial-instance-info-replication-interval-seconds: 40
+    instance-info-replication-interval-seconds: 30
+    healthcheck:
+      enabled: true
+
+  instance:
+    prefer-ip-address: true
+    ip-address: 127.0.0.1
+    instance-id: ${spring.application.name}:${spring.application.instance_id:${random.value}}
+    hostname: localhost
+    lease-renewal-interval-in-seconds: 30
+    lease-expiration-duration-in-seconds: 90
+    metadata-map:
+      zone: primary
+      version: 1.0
+    status-page-url-path: /actuator/info
+    health-check-url-path: /actuator/health
+
+# Configuración de Swagger/OpenAPI 3 - CORREGIDO
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+    url: /v3/api-docs
+    enabled: true
+    display-request-duration: true
+    operations-sorter: alpha
+    tags-sorter: alpha
+    doc-expansion: none
+    try-it-out-enabled: true
+    filter: true
+    default-model-expand-depth: 2
+    default-models-expand-depth: 2
+    display-operation-id: false
+  show-actuator: true
+  default-consumes-media-type: application/json
+  default-produces-media-type: application/json
+  paths-to-match:
+    - /api/**
+    - /actuator/health
+    - /v3/api-docs/**
+
+# Configuración de Resilience4J
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        waitDurationInOpenState: 5s
+        failureRateThreshold: 50
+        eventConsumerBufferSize: 10
+        registerHealthIndicator: true
+    instances:
+      productService:
+        baseConfig: default
+  retry:
+    configs:
+      default:
+        maxAttempts: 3
+        waitDuration: 1s
+        retryExceptions:
+          - org.springframework.web.client.HttpServerErrorException
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+    instances:
+      productService:
+        baseConfig: default
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 3s
+        cancelRunningFuture: true
+    instances:
+      productService:
+        baseConfig: default
+  bulkhead:
+    configs:
+      default:
+        maxConcurrentCalls: 10
+        maxWaitDuration: 10ms
+    instances:
+      productService:
+        baseConfig: default
+
+# Configuración de logging
+logging:
+  level:
+    root: INFO
+    com.productService: DEBUG
+    com.productService.controller: TRACE
+    com.productService.service: DEBUG
+    com.productService.repository: DEBUG
+    org.springframework.web: DEBUG
+    org.springframework.web.servlet: DEBUG
+    org.springframework.boot.autoconfigure.web: DEBUG
+    org.springframework.cloud.netflix.eureka: INFO
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql: TRACE
+    org.hibernate.stat: DEBUG
+    org.springframework.transaction: DEBUG
+    org.springframework.orm.jpa: DEBUG
+    org.springframework.cache: TRACE
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/product-service.log
+    max-size: 10MB
+    max-history: 30
+    total-size-cap: 100MB
+  logback:
+    rollingpolicy:
+      max-history: 30
+      clean-history-on-start: false
+
+# Configuración de Management (Actuator)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,mappings,beans,env,caches
+      base-path: /actuator
+      cors:
+        allowed-origins: "*"
+        allowed-methods: GET,POST
+    jmx:
+      exposure:
+        exclude: "*"
+    health:
+      show-details: always
+      show-components: always
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+    metrics:
+      enabled: true
+    mappings:
+      enabled: true
+    beans:
+      enabled: true
+    env:
+      enabled: true
+    info:
+      enabled: true
+    prometheus:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+        step: 1m
+        descriptions: true
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        resilience4j.circuitbreaker.calls: true
+    enable:
+      jvm: true
+      logback: true
+      system: true
+      process: true
+      http: true
+      hikaricp: true
+      cache: true
+      jpa: true
+    tags:
+      application: ${spring.application.name}
+      environment: development
+      instance: ${spring.application.instance_id:${random.value}}
+  info:
+    env:
+      enabled: true
+    java:
+      enabled: true
+    os:
+      enabled: true
+    build:
+      enabled: true
+    git:
+      enabled: true
+      mode: simple
+  health:
+    db:
+      enabled: true
+    diskspace:
+      enabled: true
+    ping:
+      enabled: true
+    refresh:
+      enabled: false
+    defaults:
+      enabled: true
+    status:
+      order: DOWN, OUT_OF_SERVICE, UP, UNKNOWN
+
+# Configuración de la aplicación personalizada
+app:
+  # Paginación
+  pagination:
+    default-page-size: 20
+    max-page-size: 100
+
+  # Cache
+  cache:
+    product-by-id-ttl: 300
+    products-list-ttl: 60
+    categories-ttl: 3600
+
+  # Retry
+  retry:
+    max-attempts: 3
+    backoff-delay: 1000
+
+  # Validación
+  validation:
+    max-name-length: 100
+    min-stock: 0
+    max-stock: 10000
+
+  # Auditoría
+  audit:
+    enabled: true
+    retention-days: 90
+
+  # Archivos
+  file:
+    max-size-mb: 10
+    allowed-extensions: .jpg,.jpeg,.png,.pdf

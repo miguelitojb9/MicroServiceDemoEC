@@ -1,0 +1,93 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  config:
+    import: "optional:configserver:"
+
+  webflux:
+    static-path-pattern: /**
+    resources:
+      static-locations: classpath:/static/,classpath:/public/
+
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origins: "*"
+            allowed-methods: "*"
+            allowed-headers: "*"
+
+      routes:
+        - id: user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/users/**
+
+        - id: product-service
+          uri: lb://product-service
+          predicates:
+            - Path=/api/products/**
+
+        # Swagger UI
+        - id: swagger-user
+          uri: lb://user-service
+          predicates:
+            - Path=/swagger/user/**
+          filters:
+            - RewritePath=/swagger/user/(?<segment>.*), /$\{segment}
+
+        - id: swagger-product
+          uri: lb://product-service
+          predicates:
+            - Path=/swagger/product/**
+          filters:
+            - RewritePath=/swagger/product/(?<segment>.*), /$\{segment}
+
+# Eureka
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    fetch-registry: true
+    register-with-eureka: true
+
+# Management - CORREGIDO
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway,metrics,prometheus
+      base-path: /actuator
+      cors:
+        allowed-origins: "*"
+        allowed-methods: GET,POST
+
+  endpoint:
+    # HABILITA ESPECÍFICAMENTE LOS ENDPOINTS DE GATEWAY
+    gateway:
+      enabled: true
+    routes:
+      enabled: true
+    health:
+      show-details: always
+    metrics:
+      enabled: true
+
+  metrics:
+    enable:
+      gateway: true
+    tags:
+      application: ${spring.application.name}
+  prometheus:
+    metrics:
+      export:
+        enabled: true
